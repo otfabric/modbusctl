@@ -1,5 +1,20 @@
 # modbusctl Releases
 
+## v3.7.14
+
+**Date:** 2026-11-30
+**Previous release:** v3.7.13
+
+No command or flag is added or changed. Nothing changes on the wire.
+
+### Changed
+
+- Built on go-modbus v1.25.0 (was v1.24.0) (go-modbus RELEASE.md, v1.24.1..v1.25.0). go-modbus v1.25.0 adds, on the server side only, `ConnectionID` and `RequestSeq` on the request structs a handler receives, a cause on the handler's context (`ErrServerStopped`, `ErrConnectionClosed`, `ErrConnectionEnded`) and `DecisionEnded`, and fixes the context of a connection closed with `Server.CloseConnection` before it was served. For the tool this means:
+  - `server static` and `server replay`: unchanged. Their handler reads none of the new fields, the tool sets no authorizer and does not call `CloseConnection`, and `ctx.Err()` is `context.Canceled` in every case, as before.
+  - The client commands are unchanged: v1.25.0 does not change the client.
+
+---
+
 ## v3.7.13
 
 **Date:** 2026-11-30
