@@ -1,5 +1,22 @@
 # modbusctl Releases
 
+## v3.7.13
+
+**Date:** 2026-11-30
+**Previous release:** v3.7.12
+
+No command or flag is added or changed. Nothing changes on the wire.
+
+### Changed
+
+- Built on go-modbus v1.24.0 (was v1.23.0) (go-modbus RELEASE.md, v1.24.0). For the tool this means:
+  - `server static` and `server replay`: when the server stops (interrupt or `SIGTERM`), requests a client already sent but the server had not yet started handling are no longer answered; up to v3.7.12 the next one could still be handled before the stop was noticed. Requests already being handled are answered as before.
+  - `server static` and `server replay` set no request or connection authorizer, so the go-modbus changes to late authorization decisions do not apply to them. The new go-modbus settings (`ConfigureTLS`, `Server.CloseConnection`, `MetricsExtensions`) are not used by the tool.
+  - The client commands are unchanged: go-modbus v1.24.0 adds only an unused, opt-in TLS hook on the client side.
+- The Release workflow uses the shared `go-binary-release.yml` at v3.9.0 (was v3.8.0), which refuses release notes marked as a draft.
+
+---
+
 ## v3.7.12
 
 **Date:** 2026-11-23
