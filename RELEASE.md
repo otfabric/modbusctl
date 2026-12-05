@@ -1,5 +1,20 @@
 # modbusctl Releases
 
+## v3.7.15
+
+**Date:** 2026-12-05
+**Previous release:** v3.7.14
+
+No command or flag is added or changed. Nothing changes on the wire.
+
+### Changed
+
+- Built on go-modbus v1.31.0 (was v1.25.0) (go-modbus RELEASE.md, v1.26.0..v1.31.0). modbusctl's code is unchanged and its tests pass with the race detector. For the tool this means:
+  - The client commands close their client after their requests have returned, so the bounded drain of `Close` (v1.31.0) does not lengthen them. The `--proxy` and `--source-addr` connections honour their deadlines, so the request timeouts and their exit codes are unchanged. With `--debug`, the client's log lines of an attempt are written after that attempt, in the same order (v1.29.0).
+  - `server static` and `server replay`: with `--debug`, the server's log lines of the accept loop are written by a goroutine of the server after the connection was refused (v1.26.0), and those of a connection's reader before its request is served (v1.30.0). With every client slot taken, a connection from a host that already holds its share of the connections in admission is refused (v1.28.0). `Stop` waits at most 10 s for the handlers (v1.31.0); the tool's handlers return at once, so it stops as before.
+
+---
+
 ## v3.7.14
 
 **Date:** 2026-11-30
