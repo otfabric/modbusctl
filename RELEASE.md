@@ -1,5 +1,20 @@
 # modbusctl Releases
 
+## v3.7.16
+
+**Date:** 2026-12-05
+**Previous release:** v3.7.15
+
+No command or flag is added or changed. Nothing changes on the wire.
+
+### Changed
+
+- Built on go-modbus v1.32.0 (was v1.31.0) (go-modbus RELEASE.md, v1.32.0). modbusctl's code is unchanged and its tests pass with the race detector. For the tool this means:
+  - The client commands are unchanged. Their timeouts are at most 65.5 s (`--timeout` is a `uint16` of milliseconds), below go-modbus's new cap of 10 min. The tool sets no `RetryPolicy`, so the bounded retry decision, the end of retries after an unknown outcome and the new default of `MaxAttempts` do not apply. It sets no `ClientConnectionMetrics`; its `Logger` (with `--debug`) writes to stderr and returns at once, so the wait of `Close` for the client's delivery lanes does not lengthen a command.
+  - `server static` and `server replay` are unchanged. They set no `AllowClient`, `Authorizer`, `ConnectionAuthorizer` or `ConfigureTLS`, so the bounded decision hooks and the refusal of a TLS `Rand` do not apply, and they stop the server from the command's goroutine, not from a callback.
+
+---
+
 ## v3.7.15
 
 **Date:** 2026-12-05
