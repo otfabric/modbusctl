@@ -1,5 +1,18 @@
 # modbusctl Releases
 
+## v3.7.19
+
+**Date:** 2026-12-12
+**Previous release:** v3.7.18
+
+No command or flag is added or changed. Nothing changes on the wire.
+
+### Changed
+
+- Built on go-modbus v1.35.0 (was v1.34.1) (go-modbus RELEASE.md, v1.35.0). modbusctl's code is unchanged and its tests pass with the race detector. The client commands are unchanged: v1.35.0 does not change the client. `server static` and `server replay` build their own `tcp://` or `tcp+tls://` URL from `--listen` and `--port`, so the server framings v1.35.0 adds and its changes to the `rtu://` server are not reachable from them.
+
+---
+
 ## v3.7.18
 
 **Date:** 2026-12-12
