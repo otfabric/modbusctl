@@ -1,5 +1,20 @@
 # modbusctl Releases
 
+## v3.7.18
+
+**Date:** 2026-12-12
+**Previous release:** v3.7.17
+
+No command or flag is added or changed. Nothing changes on the wire.
+
+### Changed
+
+- Built on go-modbus v1.34.1 (was v1.32.0) (go-modbus RELEASE.md, v1.33.0..v1.34.1). modbusctl's code is unchanged and its tests pass with the race detector. For the tool this means:
+  - The client commands are unchanged. Their `DialTimeout` is at most 5 s, below the 10-minute cap of v1.33.0, and they set no `RetryPolicy`, so the bound on concurrent `ShouldRetry` calls does not apply. They set no `ClientConnectionMetrics`, `TLSHandshakeMetrics` or `ResponseAnomalyMetrics`, so the client's separate capacity for security reports (v1.34.0) does not change a command.
+  - `server static` and `server replay` build their own `tcp://` or `tcp+tls://` URL, so go-modbus's new `rtu://` server is not reachable from them. They set no `TLSHandshakeTimeout`, and their metrics observe requests only, not the accept loop. With `--debug`, the warning of a refused connection or a failed accept is written by a goroutine of its own, and the line that counts dropped log entries reads "N log entries of the accept loop … were not written" (v1.34.0).
+
+---
+
 ## v3.7.17
 
 **Date:** 2026-12-12
