@@ -1,5 +1,18 @@
 # modbusctl Releases
 
+## v3.7.18
+
+**Date:** 2026-12-12
+**Previous release:** v3.7.17
+
+No command or flag is added or changed.
+
+### Changed
+
+- Built on go-modbus v1.33.2 (was v1.32.0) (go-modbus RELEASE.md, v1.33.0..v1.33.2). go-modbus v1.33.0 caps `Config.DialTimeout` and a server's `TLSHandshakeTimeout` at 10 minutes and bounds concurrent `RetryPolicy.ShouldRetry` calls; v1.33.1 and v1.33.2 only move go-serial. modbusctl dials for at most 5 s, its `--timeout` is at most 65 535 ms and it sets no `RetryPolicy`, so no command behaves differently.
+
+---
+
 ## v3.7.17
 
 **Date:** 2026-12-12
