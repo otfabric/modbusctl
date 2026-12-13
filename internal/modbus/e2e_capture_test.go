@@ -120,7 +120,7 @@ func TestE2ECapture_scanExtractRecordServe(t *testing.T) {
 
 			// 2. The scan becomes a blocks file.
 			var blocksJSON bytes.Buffer
-			require.NoError(t, analysis.ExportAddressBlocks(&blocksJSON, scanOut, config.CaptureSelection{}))
+			require.NoError(t, analysis.ExportAddressBlocks(&blocksJSON, scanOut, config.CaptureSelection{}, config.CaptureBudget{}))
 			var blocks []types.AddressBlock
 			require.NoError(t, json.Unmarshal(blocksJSON.Bytes(), &blocks))
 			covered := map[uint16]bool{}

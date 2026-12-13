@@ -13,9 +13,9 @@ import (
 )
 
 // ExportAddressBlocks extracts the distinct address blocks the selected samples of a capture read,
-// as JSON: the blocks file format of client record.
-func ExportAddressBlocks(w io.Writer, path string, sel config.CaptureSelection) error {
-	records, _, err := LoadRecords(path, sel)
+// as JSON: the blocks file format of client record. The capture is loaded within the memory budget b.
+func ExportAddressBlocks(w io.Writer, path string, sel config.CaptureSelection, b config.CaptureBudget) error {
+	records, _, err := LoadRecords(path, sel, b)
 	if err != nil {
 		return err
 	}

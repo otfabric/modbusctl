@@ -382,9 +382,10 @@ func (h *captureHandler) HandleDeviceIdentification(_ context.Context, req *modb
 }
 
 // serveTargets loads the capture and builds one device per served target,
-// keyed by the unit id it answers on.
-func serveTargets(input string, target uint32, unit uint8, opts replay.Options) (*capfile.Loaded, map[uint8]*replay.Device, error) {
-	l, err := capfile.Load(input)
+// keyed by the unit id it answers on. The capture is loaded within the memory
+// budget b.
+func serveTargets(input string, b config.CaptureBudget, target uint32, unit uint8, opts replay.Options) (*capfile.Loaded, map[uint8]*replay.Device, error) {
+	l, err := capfile.LoadBudget(input, b)
 	if err != nil {
 		return nil, nil, capfile.WrapError(err)
 	}
@@ -533,7 +534,7 @@ func ServeStatic(ctx context.Context, cfg config.StaticServerConfig, progress io
 	if err != nil {
 		return errs.InvalidInput(errs.CodeInvalidInput, err.Error(), err)
 	}
-	l, devices, err := serveTargets(cfg.InputFile, cfg.Target, cfg.Unit, replay.Options{})
+	l, devices, err := serveTargets(cfg.InputFile, cfg.CaptureBudget, cfg.Target, cfg.Unit, replay.Options{})
 	if err != nil {
 		return err
 	}
@@ -581,7 +582,7 @@ func ServeReplay(ctx context.Context, cfg config.ReplayServerConfig, progress io
 	if err != nil {
 		return errs.InvalidInput(errs.CodeInvalidInput, err.Error(), err)
 	}
-	l, devices, err := serveTargets(cfg.InputFile, cfg.Target, cfg.Unit, replay.Options{BeforeFirst: before})
+	l, devices, err := serveTargets(cfg.InputFile, cfg.CaptureBudget, cfg.Target, cfg.Unit, replay.Options{BeforeFirst: before})
 	if err != nil {
 		return err
 	}

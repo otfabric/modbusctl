@@ -27,6 +27,9 @@ var fixedFlagValues = map[string][]string{
 	"baud":          {"0", "1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200"},
 	"family":        codecFamilies(),
 	"value-kind":    codecValueKinds(),
+	// The memory budget of the commands that load a capture: a number, or none.
+	"max-samples": {"none"},
+	"max-bytes":   {"none"},
 }
 
 // fileFlagExtensions are the flags that name an input file of a known type.

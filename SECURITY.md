@@ -53,6 +53,7 @@ Modbus TCP, UDP, RTU and ASCII carry no authentication and no encryption: anyone
 
 - Capture files (MBCAP), exports and command output contain register values, device identification and network addresses, which may be sensitive operational data. Be careful when storing or sharing them
 - `--debug` prints every Modbus frame sent and received to stderr
+- A capture file is untrusted input: a binary file of a few KiB can describe millions of samples. `server static`, `server replay` and the `capture` commands load a capture within a memory budget, by default 16 777 216 samples and 1 GiB, and refuse one that needs more (exit 3). `--max-samples` and `--max-bytes` raise the budget, and `none` turns it off: do that only for captures you trust
 
 ### Privileges
 

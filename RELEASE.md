@@ -1,5 +1,31 @@
 # modbusctl Releases
 
+## v3.8.0
+
+**Date:** 2026-12-13
+**Previous release:** v3.7.19
+
+### Summary
+
+The commands that load a whole capture (`server static`, `server replay`, `capture decode`, `extract`, `strings` and `frequencies`) have a memory budget, the default of go-modbus-capture v0.3.0: 16 777 216 samples and 1 GiB. A capture that needs more is refused with exit code 3. **`--max-samples`** and **`--max-bytes`** raise the budget or turn it off. Nothing changes on the wire, and the files `client read`, `scan` and `record` write are the same.
+
+### Breaking
+
+- **Default memory budget:** the commands above load at most 16 777 216 samples and 1 GiB of samples, where a sample counts for 64 bytes plus its request and response PDUs. A capture beyond either limit is refused before it is held: invalid input, exit 3, with the new error code `capture_over_budget` and a message naming the flags, for example `capture: over the memory budget: more than 16777216 samples; the capture needs more memory than --max-samples=16777216 and --max-bytes=1GiB allow: raise them, or set them to none`. modbusctl 3.7 loaded any capture. **`--max-samples none --max-bytes none`** (or `MODBUSCTL_MAX_SAMPLES=none MODBUSCTL_MAX_BYTES=none`) restores that. The reason (go-modbus-capture RELEASE.md, v0.3.0): a binary file stores repeated samples in a few bytes, so a file of 8 KiB can describe a million samples that take about 320 MiB once read, and a small file could make a command hold far more memory than its size suggests.
+- **Truncated captures:** a truncated file whose samples exceed the budget before it ends is refused like a complete one; `server static` and `server replay` do not serve the part that fits. A truncated file within the budget is served as far as it goes, as before.
+
+### Added
+
+- **`--max-samples N|none`** and **`--max-bytes SIZE|none`** on `server static`, `server replay`, `capture decode`, `extract`, `strings` and `frequencies` (`MODBUSCTL_MAX_SAMPLES`, `MODBUSCTL_MAX_BYTES`), with the syntax of `mbcapctl`'s: a positive number, a size with a `KiB`, `MiB`, `GiB` or `TiB` suffix (`--max-bytes`), or `none` for no limit. Unset, a limit keeps the default. A malformed value, `0` included, is a usage error (exit 2); in the environment it exits 3, like any malformed variable. Shell completion offers `none`.
+- **Error code `capture_over_budget`** (exit 3): a capture that needs more memory than the budget allows.
+
+### Changed
+
+- Built on go-modbus-capture v0.3.0 (was v0.2.2) (go-modbus-capture RELEASE.md, v0.3.0). Besides the budget above, its binary writers share their compressors; the bytes `client read`, `scan` and `record` write are the same.
+- README.md ("Capture files", the servers, the register-block commands and the environment table), docs/exitcodes.md and SECURITY.md describe the budget.
+
+---
+
 ## v3.7.19
 
 **Date:** 2026-12-12

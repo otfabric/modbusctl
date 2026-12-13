@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -179,6 +180,7 @@ func TestWrapError(t *testing.T) {
 		{fmt.Errorf("%w for target 2", ErrEmptySelection), errs.KindInvalidInput, errs.CodeCaptureSelectionEmpty},
 		{fmt.Errorf("x: %w: sample 3", ErrUnsupportedFunction), errs.KindInvalidInput, errs.CodeCaptureUnsupportedFunction},
 		{fmt.Errorf("x: %w", capture.ErrTruncated), errs.KindInvalidInput, errs.CodeCaptureLoadFailed},
+		{fmt.Errorf("x: %w: more than 2 samples", capture.ErrBudget), errs.KindInvalidInput, errs.CodeCaptureOverBudget},
 		{os.ErrNotExist, errs.KindInvalidInput, errs.CodeCaptureLoadFailed},
 		{errs.InvalidInput(errs.CodeInvalidInput, "already typed", nil), errs.KindInvalidInput, errs.CodeInvalidInput},
 	} {
@@ -243,4 +245,95 @@ func TestUnsupportedSample(t *testing.T) {
 	assert.False(t, unsupportedSample(capture.CheckPDUs([]byte{0x03, 0, 0, 0, 1}, []byte{0x04, 2, 0, 1})), "a mismatched response is corrupt, not unsupported")
 	assert.False(t, unsupportedSample(capture.ErrTruncated))
 	assert.False(t, unsupportedSample(nil))
+}
+
+// recordSamples records n FC03 samples of 2 registers and returns the path.
+func recordSamples(t *testing.T, n int) string {
+	t.Helper()
+	r, path := newRecorder(t, RecorderOptions{})
+	for i := range n {
+		attempt(t, r, nil, exchange([]byte{0x03, 0, 0, 0, 2}, []byte{0x03, 4, 0, byte(i), 0, 1}))
+	}
+	require.NoError(t, r.Close())
+	return path
+}
+
+func TestLoadBudget(t *testing.T) {
+	path := recordSamples(t, 3)
+	l, err := Load(path)
+	require.NoError(t, err)
+	require.Len(t, l.Samples, 3, "Load has the default budget")
+	samples, cost := l.Cost()
+	require.Equal(t, int64(3), samples)
+	exact, under := strconv.FormatInt(cost, 10), strconv.FormatInt(cost-1, 10)
+	budget := func(samples, bytes string) config.CaptureBudget {
+		var b config.CaptureBudget
+		if samples != "" {
+			require.NoError(t, b.MaxSamples.Set(samples))
+		}
+		if bytes != "" {
+			require.NoError(t, b.MaxBytes.Set(bytes))
+		}
+		return b
+	}
+	// Within the budget, exactly at it, raised, or without one: the whole capture.
+	for _, b := range []config.CaptureBudget{{}, budget("3", ""), budget("", exact), budget("1000", "1MiB"), budget("none", "none")} {
+		l, err = LoadBudget(path, b)
+		require.NoError(t, err, b.Flags())
+		assert.Len(t, l.Samples, 3, b.Flags())
+		assert.False(t, l.Truncated, b.Flags())
+	}
+	// Over either limit: an error naming the limit and the flags, never a partial capture.
+	for _, tc := range []struct {
+		b    config.CaptureBudget
+		want string
+	}{
+		{budget("2", ""), "more than 2 samples; the capture needs more memory than --max-samples=2 and --max-bytes=1GiB allow: raise them, or set them to none"},
+		{budget("2", "none"), "more than 2 samples; the capture needs more memory than --max-samples=2 and --max-bytes=none allow"},
+		{budget("", under), "more than " + under + " bytes; the capture needs more memory than --max-samples=16777216 and --max-bytes=" + under + " allow"},
+		{budget("none", "100"), "more than 100 bytes; the capture needs more memory than --max-samples=none and --max-bytes=100 allow"},
+	} {
+		l, err = LoadBudget(path, tc.b)
+		require.ErrorIs(t, err, capture.ErrBudget, tc.b.Flags())
+		assert.Nil(t, l, tc.b.Flags())
+		assert.Contains(t, err.Error(), path+": capture: over the memory budget: "+tc.want)
+		e, ok := errs.As(WrapError(err))
+		require.True(t, ok)
+		assert.Equal(t, errs.KindInvalidInput, e.Kind)
+		assert.Equal(t, errs.CodeCaptureOverBudget, e.Code)
+		assert.Equal(t, errs.ExitInvalidInput, errs.ExitCodeForKind(e.Kind))
+	}
+}
+
+// A truncated file is read as far as it goes, but a truncated file over the
+// budget before it ends is over the budget: the samples read before the budget
+// ran out are not taken for the truncated capture.
+func TestLoadBudget_truncated(t *testing.T) {
+	b, err := os.ReadFile(recordSamples(t, 3))
+	require.NoError(t, err)
+	cut := filepath.Join(t.TempDir(), "cut.mbcap")
+	require.NoError(t, os.WriteFile(cut, b[:len(b)-20], 0o600))
+
+	l, err := LoadBudget(cut, config.CaptureBudget{})
+	require.NoError(t, err)
+	require.True(t, l.Truncated)
+	n := len(l.Samples)
+	require.GreaterOrEqual(t, n, 2)
+
+	var over config.CaptureBudget
+	require.NoError(t, over.MaxSamples.Set(strconv.Itoa(n-1)))
+	l, err = LoadBudget(cut, over)
+	require.ErrorIs(t, err, capture.ErrBudget)
+	assert.NotErrorIs(t, err, capture.ErrTruncated)
+	assert.Nil(t, l)
+	e, ok := errs.As(WrapError(err))
+	require.True(t, ok)
+	assert.Equal(t, errs.CodeCaptureOverBudget, e.Code)
+
+	var exact config.CaptureBudget
+	require.NoError(t, exact.MaxSamples.Set(strconv.Itoa(n)))
+	l, err = LoadBudget(cut, exact)
+	require.NoError(t, err, "the samples the truncated file holds fit")
+	assert.True(t, l.Truncated)
+	assert.Len(t, l.Samples, n)
 }

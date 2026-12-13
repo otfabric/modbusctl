@@ -30,6 +30,9 @@ var replayCmd = &cobra.Command{
   # Replay over Modbus/TCP Security: clients need a certificate signed by plant-ca.pem
   modbusctl server replay --input=site.mbcap --port=802 --tls-cert=server.pem --tls-key=server-key.pem --tls-ca=plant-ca.pem
 
+  # A capture beyond the memory budget (16777216 samples, 1GiB): raise it, or turn it off with none
+  modbusctl server replay --input=year.mbcap --max-samples=50000000 --max-bytes=4GiB
+
   # Use environment variables instead of CLI arguments
   MODBUSCTL_PORT=1502 MODBUSCTL_INPUT=recording.mbcap MODBUSCTL_SPEED=60 modbusctl server replay
 `,

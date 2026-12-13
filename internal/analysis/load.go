@@ -14,9 +14,9 @@ import (
 
 // LoadRecords reads a capture file and returns the FC01-04 samples of the
 // selected target and function as register-block records (see
-// [capfile.Records]).
-func LoadRecords(path string, sel config.CaptureSelection) ([]types.CaptureRecord, types.CaptureHeader, error) {
-	l, err := capfile.Load(path)
+// [capfile.Records]), loading the capture within the memory budget b.
+func LoadRecords(path string, sel config.CaptureSelection, b config.CaptureBudget) ([]types.CaptureRecord, types.CaptureHeader, error) {
+	l, err := capfile.LoadBudget(path, b)
 	if err != nil {
 		return nil, types.CaptureHeader{}, err
 	}

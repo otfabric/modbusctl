@@ -12,7 +12,7 @@ import (
 
 // ExportStrings scans each record's data for embedded ASCII substrings and writes them with their address range.
 func ExportStrings(w io.Writer, cfg config.StringsConfig) error {
-	records, _, err := analysis.LoadRecords(cfg.InputFile, cfg.CaptureSelection)
+	records, _, err := analysis.LoadRecords(cfg.InputFile, cfg.CaptureSelection, cfg.CaptureBudget)
 	if err != nil {
 		return fmt.Errorf("failed to load records: %w", err)
 	}
@@ -24,8 +24,9 @@ func ExportStrings(w io.Writer, cfg config.StringsConfig) error {
 }
 
 // ExportHeuristicFrequency scans the records for potential frequency values and writes them to the provided writer.
-func ExportHeuristicFrequency(w io.Writer, path string, sel config.CaptureSelection) error {
-	records, _, err := analysis.LoadRecords(path, sel)
+// The capture is loaded within the memory budget b.
+func ExportHeuristicFrequency(w io.Writer, path string, sel config.CaptureSelection, b config.CaptureBudget) error {
+	records, _, err := analysis.LoadRecords(path, sel, b)
 	if err != nil {
 		return fmt.Errorf("failed to load records: %w", err)
 	}

@@ -30,6 +30,9 @@ var staticCmd = &cobra.Command{
   # Serve over Modbus/TCP Security: clients need a certificate signed by plant-ca.pem
   modbusctl server static --input site.mbcap --port 802 --tls-cert server.pem --tls-key server-key.pem --tls-ca plant-ca.pem
 
+  # A capture beyond the memory budget (16777216 samples, 1GiB): raise it, or turn it off with none
+  modbusctl server static --input year.mbcap --max-samples 50000000 --max-bytes 4GiB
+
   # Use environment variables instead of CLI arguments
   MODBUSCTL_PORT=502 MODBUSCTL_INPUT=site.mbcap modbusctl server static
 `,

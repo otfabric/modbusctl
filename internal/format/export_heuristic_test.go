@@ -22,7 +22,7 @@ func TestExportHeuristicFrequency_writesCandidates(t *testing.T) {
 		types.CaptureRecord{StartAddress: 40000, RegisterCount: 2, Data: b})
 
 	var buf bytes.Buffer
-	if err := ExportHeuristicFrequency(&buf, path, config.CaptureSelection{}); err != nil {
+	if err := ExportHeuristicFrequency(&buf, path, config.CaptureSelection{}, config.CaptureBudget{}); err != nil {
 		t.Fatal(err)
 	}
 	out := buf.String()

@@ -175,18 +175,21 @@ type CaptureSelection struct {
 
 type ExtractConfig struct {
 	CaptureSelection
+	CaptureBudget
 	InputFile  string `env:"MODBUSCTL_INPUT" desc:"Capture file (.mbcap, .mbcap.jsonl or .mbcap.csv)" flag:"input"`
 	OutputFile string `env:"MODBUSCTL_OUTPUT" desc:"Output file or directory" flag:"output"`
 }
 
 type StringsConfig struct {
 	CaptureSelection
+	CaptureBudget
 	InputFile  string `env:"MODBUSCTL_INPUT" desc:"Capture file (.mbcap, .mbcap.jsonl or .mbcap.csv)" flag:"input"`
 	OutputFile string `env:"MODBUSCTL_OUTPUT" desc:"Output file or directory" flag:"output"`
 }
 
 type StaticServerConfig struct {
 	ServerTLSConfig
+	CaptureBudget
 	Listen     string `env:"MODBUSCTL_LISTEN" desc:"Address to listen on, e.g. 127.0.0.1 (default: every interface)" flag:"listen"`
 	Port       uint16 `env:"MODBUSCTL_PORT" desc:"Port for the static server" flag:"port"`
 	Unit       uint8  `env:"MODBUSCTL_UNIT" desc:"Serve the target as this unit id (0 = the unit id recorded for each target)" flag:"unit"`
@@ -200,6 +203,7 @@ type StaticServerConfig struct {
 
 type ReplayServerConfig struct {
 	ServerTLSConfig
+	CaptureBudget
 	Listen      string `env:"MODBUSCTL_LISTEN" desc:"Address to listen on, e.g. 127.0.0.1 (default: every interface)" flag:"listen"`
 	Port        uint16 `env:"MODBUSCTL_PORT" desc:"Port for the replay server" flag:"port"`
 	Unit        uint8  `env:"MODBUSCTL_UNIT" desc:"Serve the target as this unit id (0 = the unit id recorded for each target)" flag:"unit"`
@@ -268,6 +272,7 @@ type ReportServerIDConfig struct {
 
 type DeviceProfileDecodeConfig struct {
 	CaptureSelection
+	CaptureBudget
 	InputFile     string `env:"MODBUSCTL_INPUT" desc:"Capture file (.mbcap, .mbcap.jsonl or .mbcap.csv)" flag:"input"`
 	DeviceProfile string `env:"MODBUSCTL_PROFILE" desc:"Device profile to decode" flag:"profile"`
 	OutputFile    string `env:"MODBUSCTL_OUTPUT" desc:"Output file for decoded profile" flag:"output"`

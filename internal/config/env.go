@@ -77,6 +77,14 @@ func loadFromEnvStruct(v reflect.Value) error {
 		if envValue == "" {
 			continue
 		}
+		// A field that parses its own flag value (a pflag.Value such as SampleLimit)
+		// parses the variable the same way.
+		if pv, ok := field.Addr().Interface().(interface{ Set(string) error }); ok {
+			if err := pv.Set(envValue); err != nil {
+				errs = append(errs, fmt.Errorf("%s=%q: %w", tag, envValue, err))
+			}
+			continue
+		}
 		switch field.Kind() {
 		case reflect.String:
 			field.SetString(envValue)

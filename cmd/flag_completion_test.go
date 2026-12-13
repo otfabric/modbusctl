@@ -69,6 +69,8 @@ func TestCompleteEnumFlagPerGroup(t *testing.T) {
 	wantCandidates(t, []string{"server", "replay", "--missing", ""}, "exception", "zero", "silence")
 	wantCandidates(t, []string{"server", "replay", "--before-first", ""}, "hold", "absent")
 	wantCandidates(t, []string{"discover", "--format", ""}, "text", "json", "table")
+	wantCandidates(t, []string{"capture", "strings", "--max-samples", ""}, "none")
+	wantCandidates(t, []string{"server", "replay", "--max-bytes", "n"}, "none")
 }
 
 func TestCompleteFileFlags(t *testing.T) {

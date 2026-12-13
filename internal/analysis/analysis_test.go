@@ -51,10 +51,10 @@ func twoTargets(t *testing.T) string {
 
 func TestLoadRecords_selection(t *testing.T) {
 	path := twoTargets(t)
-	_, _, err := LoadRecords(path, config.CaptureSelection{})
+	_, _, err := LoadRecords(path, config.CaptureSelection{}, config.CaptureBudget{})
 	require.ErrorContains(t, err, "--target 1 --function 3 (2 samples); --target 2 --function 4 (1 samples)")
 
-	recs, h, err := LoadRecords(path, config.CaptureSelection{Target: 1})
+	recs, h, err := LoadRecords(path, config.CaptureSelection{Target: 1}, config.CaptureBudget{})
 	require.NoError(t, err)
 	require.Len(t, recs, 2)
 	assert.Equal(t, uint8(3), h.Function)
@@ -62,20 +62,41 @@ func TestLoadRecords_selection(t *testing.T) {
 	assert.Equal(t, []uint32{0, 1}, []uint32{recs[0].Iteration, recs[1].Iteration}, "the n-th poll of a block is iteration n")
 	assert.Equal(t, []byte{0, 3}, recs[1].Data)
 
-	recs, _, err = LoadRecords(path, config.CaptureSelection{Function: 4})
+	recs, _, err = LoadRecords(path, config.CaptureSelection{Function: 4}, config.CaptureBudget{})
 	require.NoError(t, err)
 	require.Len(t, recs, 1)
 
-	_, _, err = LoadRecords(path, config.CaptureSelection{Target: 2, Function: 3})
+	_, _, err = LoadRecords(path, config.CaptureSelection{Target: 2, Function: 3}, config.CaptureBudget{})
 	require.ErrorContains(t, err, "no FC01-04 samples for target 2 and function 3")
 }
 
+// The selection is made after the whole capture is loaded: the budget counts
+// every sample of the capture, whichever target the command picks.
+func TestLoadRecords_budget(t *testing.T) {
+	path := twoTargets(t)
+	var b config.CaptureBudget
+	require.NoError(t, b.MaxSamples.Set("2"))
+	_, _, err := LoadRecords(path, config.CaptureSelection{Target: 2}, b)
+	require.ErrorIs(t, err, capture.ErrBudget)
+	require.ErrorContains(t, err, "more than 2 samples; the capture needs more memory than --max-samples=2 and --max-bytes=1GiB allow")
+
+	var buf bytes.Buffer
+	require.ErrorIs(t, ExportAddressBlocks(&buf, path, config.CaptureSelection{Target: 1}, b), capture.ErrBudget)
+	require.ErrorIs(t, ExportDeviceProfileDecode(&buf, path, "unused.json", config.CaptureSelection{Target: 1}, b), capture.ErrBudget)
+	assert.Empty(t, buf.String())
+
+	require.NoError(t, b.MaxSamples.Set("3"))
+	recs, _, err := LoadRecords(path, config.CaptureSelection{Target: 2}, b)
+	require.NoError(t, err)
+	assert.Len(t, recs, 1)
+}
+
 func TestLoadRecords_legacyAndBadFiles(t *testing.T) {
-	_, _, err := LoadRecords(writeBytes(t, "old.mbcap", []byte("MCAP\x01\x00\x02{}")), config.CaptureSelection{})
+	_, _, err := LoadRecords(writeBytes(t, "old.mbcap", []byte("MCAP\x01\x00\x02{}")), config.CaptureSelection{}, config.CaptureBudget{})
 	require.ErrorIs(t, err, capfile.ErrLegacyFormat)
-	_, _, err = LoadRecords(writeBytes(t, "x.txt", []byte("hello")), config.CaptureSelection{})
+	_, _, err = LoadRecords(writeBytes(t, "x.txt", []byte("hello")), config.CaptureSelection{}, config.CaptureBudget{})
 	require.ErrorIs(t, err, capture.ErrCorrupt)
-	_, _, err = LoadRecords(filepath.Join(t.TempDir(), "missing.mbcap"), config.CaptureSelection{})
+	_, _, err = LoadRecords(filepath.Join(t.TempDir(), "missing.mbcap"), config.CaptureSelection{}, config.CaptureBudget{})
 	require.ErrorIs(t, err, os.ErrNotExist)
 }
 
@@ -87,13 +108,13 @@ func TestExportAddressBlocks_exact(t *testing.T) {
 		types.CaptureRecord{Iteration: 1, StartAddress: 100, RegisterCount: 1, Data: []byte{0, 0}},
 	)
 	var buf bytes.Buffer
-	require.NoError(t, ExportAddressBlocks(&buf, path, config.CaptureSelection{}))
+	require.NoError(t, ExportAddressBlocks(&buf, path, config.CaptureSelection{}, config.CaptureBudget{}))
 	assert.Equal(t,
 		"[\n  {\n    \"start_address\": 100,\n    \"register_count\": 1\n  },\n  {\n    \"start_address\": 300,\n    \"register_count\": 2\n  }\n]\n",
 		buf.String())
 
 	buf.Reset()
-	require.NoError(t, ExportAddressBlocks(&buf, writeCapture(t), config.CaptureSelection{}))
+	require.NoError(t, ExportAddressBlocks(&buf, writeCapture(t), config.CaptureSelection{}, config.CaptureBudget{}))
 	assert.Equal(t, "null\n", buf.String())
 }
 
@@ -121,7 +142,7 @@ func TestExportDeviceProfileDecode(t *testing.T) {
 	]}}`))
 
 	var buf bytes.Buffer
-	require.NoError(t, ExportDeviceProfileDecode(&buf, capture, profile, config.CaptureSelection{}))
+	require.NoError(t, ExportDeviceProfileDecode(&buf, capture, profile, config.CaptureSelection{}, config.CaptureBudget{}))
 	assert.Equal(t,
 		"Decoded Values:\n"+
 			"signed = -2.000000\n"+
@@ -141,21 +162,21 @@ func TestExportDeviceProfileDecode_errors(t *testing.T) {
 	capture := writeCapture(t)
 	var buf bytes.Buffer
 
-	err := ExportDeviceProfileDecode(&buf, capture, filepath.Join(t.TempDir(), "missing.json"), config.CaptureSelection{})
+	err := ExportDeviceProfileDecode(&buf, capture, filepath.Join(t.TempDir(), "missing.json"), config.CaptureSelection{}, config.CaptureBudget{})
 	assert.ErrorIs(t, err, os.ErrNotExist)
 	assert.ErrorContains(t, err, "failed to open device profile")
 
-	err = ExportDeviceProfileDecode(&buf, capture, writeBytes(t, "bad.json", []byte("{not json")), config.CaptureSelection{})
+	err = ExportDeviceProfileDecode(&buf, capture, writeBytes(t, "bad.json", []byte("{not json")), config.CaptureSelection{}, config.CaptureBudget{})
 	assert.ErrorContains(t, err, "failed to decode device profile")
 	assert.Empty(t, buf.String())
 
 	// An empty profile over an empty capture still prints the heading.
-	require.NoError(t, ExportDeviceProfileDecode(&buf, capture, writeBytes(t, "empty.json", []byte(`{}`)), config.CaptureSelection{}))
+	require.NoError(t, ExportDeviceProfileDecode(&buf, capture, writeBytes(t, "empty.json", []byte(`{}`)), config.CaptureSelection{}, config.CaptureBudget{}))
 	assert.Equal(t, "Decoded Values:\n", buf.String())
 
 	// Coils cannot be decoded as registers.
 	coils := capfiletest.WriteRecords(t, capfiletest.Path(t, "coils.mbcap"), types.CaptureHeader{Unit: 1, Function: 1},
 		types.CaptureRecord{StartAddress: 0, RegisterCount: 8, Data: []byte{0xFF}})
-	err = ExportDeviceProfileDecode(&buf, coils, writeBytes(t, "e.json", []byte(`{}`)), config.CaptureSelection{})
+	err = ExportDeviceProfileDecode(&buf, coils, writeBytes(t, "e.json", []byte(`{}`)), config.CaptureSelection{}, config.CaptureBudget{})
 	assert.True(t, strings.Contains(err.Error(), "needs register samples"), err.Error())
 }

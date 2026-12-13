@@ -37,7 +37,7 @@ func FuzzDeviceProfileDecode(f *testing.F) {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
-		if err := ExportDeviceProfileDecode(&out, capture, path, config.CaptureSelection{}); err != nil {
+		if err := ExportDeviceProfileDecode(&out, capture, path, config.CaptureSelection{}, config.CaptureBudget{}); err != nil {
 			return
 		}
 		if strings.ContainsFunc(out.String(), func(r rune) bool { return r != '\n' && (r < 0x20 || r == 0x7f) }) {

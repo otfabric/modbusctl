@@ -7,12 +7,14 @@ import (
 	"reflect"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // RegisterFlags binds cobra flags to tagged fields on cfg (pointer to struct).
 // Numeric and bool fields use reflect.Value.Addr().Interface().(*T) with the matching
 // pflag *Var function — no unsafe.Pointer casts. Supported kinds: string, bool, []string,
-// uint8–uint64, int, int8–int64, and uint.
+// uint8–uint64, int, int8–int64, and uint. A field whose pointer is a [pflag.Value] (such as
+// [SampleLimit]) is registered as that value: it parses the flag itself.
 func RegisterFlags(cmd *cobra.Command, cfg any) {
 	v := reflect.ValueOf(cfg).Elem()
 	t := v.Type()
@@ -37,6 +39,10 @@ func RegisterFlags(cmd *cobra.Command, cfg any) {
 		}
 
 		fv := v.Field(i)
+		if pv, ok := fv.Addr().Interface().(pflag.Value); ok {
+			cmd.Flags().Var(pv, flagName, desc)
+			continue
+		}
 		switch field.Type.Kind() {
 		case reflect.String:
 			cmd.Flags().StringVar(fv.Addr().Interface().(*string), flagName, fv.String(), desc)

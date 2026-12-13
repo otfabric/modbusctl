@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/otfabric/go-modbus-capture/capture"
 	"github.com/otfabric/modbusctl/internal/capfile/capfiletest"
 	"github.com/otfabric/modbusctl/internal/config"
 	"github.com/otfabric/modbusctl/internal/types"
@@ -31,10 +32,30 @@ func TestExportDerived_loadErrors(t *testing.T) {
 	require.Error(t, err)
 	assert.True(t, strings.HasPrefix(err.Error(), "failed to load records: open "), err.Error())
 
-	err = ExportHeuristicFrequency(&buf, missing, config.CaptureSelection{})
+	err = ExportHeuristicFrequency(&buf, missing, config.CaptureSelection{}, config.CaptureBudget{})
 	require.Error(t, err)
 	assert.True(t, strings.HasPrefix(err.Error(), "failed to load records: open "), err.Error())
 	assert.Empty(t, buf.String())
+}
+
+func TestExportDerived_budget(t *testing.T) {
+	path := writeCapture(t,
+		types.CaptureRecord{Iteration: 0, StartAddress: 0, RegisterCount: 1, Data: []byte{0x13, 0x88}},
+		types.CaptureRecord{Iteration: 1, StartAddress: 0, RegisterCount: 1, Data: []byte{0x13, 0x88}})
+	var b config.CaptureBudget
+	require.NoError(t, b.MaxSamples.Set("1"))
+	var buf bytes.Buffer
+
+	err := ExportStrings(&buf, config.StringsConfig{InputFile: path, CaptureBudget: b})
+	require.ErrorIs(t, err, capture.ErrBudget)
+	assert.Contains(t, err.Error(), "--max-samples=1 and --max-bytes=1GiB allow: raise them, or set them to none")
+	err = ExportHeuristicFrequency(&buf, path, config.CaptureSelection{}, b)
+	require.ErrorIs(t, err, capture.ErrBudget)
+	assert.Empty(t, buf.String())
+
+	require.NoError(t, b.MaxSamples.Set("none"))
+	require.NoError(t, ExportHeuristicFrequency(&buf, path, config.CaptureSelection{}, b))
+	assert.Contains(t, buf.String(), "= 5000.0000")
 }
 
 func TestExportStrings_stitchesAndDedupes(t *testing.T) {
@@ -65,14 +86,14 @@ func TestExportHeuristicFrequency_exactLineAndLimit(t *testing.T) {
 
 	var buf bytes.Buffer
 	require.NoError(t, ExportHeuristicFrequency(&buf, writeCapture(t,
-		types.CaptureRecord{StartAddress: 40070, RegisterCount: 2, Data: f32}), config.CaptureSelection{}))
+		types.CaptureRecord{StartAddress: 40070, RegisterCount: 2, Data: f32}), config.CaptureSelection{}, config.CaptureBudget{}))
 	assert.Equal(t, "[40070] 2 regs (float32 BE) = 49.9500 → candidate frequency (confidence: 0.75)\n", buf.String())
 
 	// 30 registers of 5000 (centi-Hz) give 30 uint16 BE and 30 int16 BE candidates; only 20 are reported.
 	many := bytes.Repeat([]byte{0x13, 0x88}, 30)
 	buf.Reset()
 	require.NoError(t, ExportHeuristicFrequency(&buf, writeCapture(t,
-		types.CaptureRecord{StartAddress: 0, RegisterCount: 30, Data: many}), config.CaptureSelection{}))
+		types.CaptureRecord{StartAddress: 0, RegisterCount: 30, Data: many}), config.CaptureSelection{}, config.CaptureBudget{}))
 	lines := strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")
 	require.Len(t, lines, 20)
 	for _, l := range lines {
@@ -80,7 +101,7 @@ func TestExportHeuristicFrequency_exactLineAndLimit(t *testing.T) {
 	}
 
 	buf.Reset()
-	require.NoError(t, ExportHeuristicFrequency(&buf, writeCapture(t), config.CaptureSelection{}))
+	require.NoError(t, ExportHeuristicFrequency(&buf, writeCapture(t), config.CaptureSelection{}, config.CaptureBudget{}))
 	assert.Empty(t, buf.String())
 }
 
