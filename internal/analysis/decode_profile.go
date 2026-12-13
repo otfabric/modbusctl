@@ -13,9 +13,10 @@ import (
 )
 
 // ExportDeviceProfileDecode decodes the register samples of a capture with a device profile and
-// writes the values. Each register holds its latest recorded value.
-func ExportDeviceProfileDecode(w io.Writer, path string, deviceProfilePath string, sel config.CaptureSelection) error {
-	records, header, err := LoadRecords(path, sel)
+// writes the values. Each register holds its latest recorded value. The capture is loaded within
+// the memory budget b.
+func ExportDeviceProfileDecode(w io.Writer, path string, deviceProfilePath string, sel config.CaptureSelection, b config.CaptureBudget) error {
+	records, header, err := LoadRecords(path, sel, b)
 	if err != nil {
 		return err
 	}

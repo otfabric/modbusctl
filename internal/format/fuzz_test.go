@@ -50,7 +50,7 @@ func FuzzCaptureAnalyses(f *testing.F) {
 				}
 			}
 		}
-		_ = ExportHeuristicFrequency(io.Discard, path, config.CaptureSelection{})
-		_ = analysis.ExportAddressBlocks(io.Discard, path, config.CaptureSelection{})
+		_ = ExportHeuristicFrequency(io.Discard, path, config.CaptureSelection{}, config.CaptureBudget{})
+		_ = analysis.ExportAddressBlocks(io.Discard, path, config.CaptureSelection{}, config.CaptureBudget{})
 	})
 }

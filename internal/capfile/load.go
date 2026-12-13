@@ -14,6 +14,7 @@ import (
 	"github.com/otfabric/go-modbus-capture/jsonl"
 	"github.com/otfabric/go-modbus-capture/mbcap"
 	"github.com/otfabric/go-modbus-capture/mbcsv"
+	"github.com/otfabric/modbusctl/internal/config"
 	"github.com/otfabric/modbusctl/internal/fsutil"
 )
 
@@ -65,10 +66,21 @@ type Loaded struct {
 	Truncated bool
 }
 
-// Load reads a whole capture file. A truncated file is not an error: Loaded
-// says so. A capture holding a sample outside the supported read functions
-// (see [IsSpecRead]) is rejected with [ErrUnsupportedFunction].
+// Load reads a whole capture file within the default memory budget: it is
+// [LoadBudget] with the zero [config.CaptureBudget].
 func Load(path string) (*Loaded, error) {
+	return LoadBudget(path, config.CaptureBudget{})
+}
+
+// LoadBudget reads a whole capture file, holding no more samples and bytes
+// than b allows. A capture that needs more is an error wrapping
+// capture.ErrBudget that names the flags raising b, never a partial capture:
+// go-modbus-capture stops before the sample over the budget. A truncated file
+// is not an error: Loaded says so (a truncated file that is over the budget
+// before it ends is over the budget). A capture holding a sample outside the
+// supported read functions (see [IsSpecRead]) is rejected with
+// [ErrUnsupportedFunction].
+func LoadBudget(path string, b config.CaptureBudget) (*Loaded, error) {
 	f, err := fsutil.OpenInput(path)
 	if err != nil {
 		return nil, err
@@ -78,7 +90,12 @@ func Load(path string) (*Loaded, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	c, err := capture.ReadAll(r)
+	c, err := capture.ReadAllBudget(r, b.Budget())
+	if errors.Is(err, capture.ErrBudget) {
+		// The capture holds the samples read before the budget ran out: it is
+		// not the file, whether or not the file is complete.
+		return nil, fmt.Errorf("%s: %w; the capture needs more memory than %s allow: raise them, or set them to none", path, err, b.Flags())
+	}
 	l := &Loaded{Capture: c, Encoding: enc}
 	if errors.Is(err, capture.ErrTruncated) {
 		l.Truncated = true

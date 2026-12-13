@@ -22,6 +22,9 @@ var freqCmd = &cobra.Command{
   # Write detected frequencies to a file
   modbusctl capture frequencies --input file.mbcap --output freq.txt
 
+  # A capture beyond the memory budget (16777216 samples, 1GiB): raise it, or turn it off with none
+  modbusctl capture frequencies --input year.mbcap --max-samples 50000000 --max-bytes 4GiB
+
   # Use environment variables
   MODBUSCTL_INPUT=file.mbcap MODBUSCTL_OUTPUT=freq.txt modbusctl capture frequencies
 `,
@@ -46,6 +49,6 @@ func init() {
 			return cli.OutputOpenError(err)
 		}
 		// A write to --output that failed is an output error (exit 10), whatever the export says.
-		return finish(capfile.WrapError(format.ExportHeuristicFrequency(w, cfg.InputFile, cfg.CaptureSelection)))
+		return finish(capfile.WrapError(format.ExportHeuristicFrequency(w, cfg.InputFile, cfg.CaptureSelection, cfg.CaptureBudget)))
 	}
 }

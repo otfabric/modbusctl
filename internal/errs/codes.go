@@ -50,6 +50,8 @@ const (
 	CodeCaptureSelectionEmpty = "capture_selection_empty"
 	// A capture holds a sample of a function code outside the Modbus read functions modbusctl supports.
 	CodeCaptureUnsupportedFunction = "capture_unsupported_function"
+	// A capture needs more memory than --max-samples and --max-bytes allow.
+	CodeCaptureOverBudget = "capture_over_budget"
 
 	CodeInternalUnexpected = "internal_unexpected"
 )

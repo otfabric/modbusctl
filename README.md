@@ -28,7 +28,7 @@ Linux (amd64, arm64, armv7), macOS (Intel, Apple silicon) and Windows (amd64, ar
 
 ### Shell completion
 
-Completion knows the subcommands and flags, the values of enum flags such as **`--format`** (text/json/table), **`--algo`**, **`--function`**, **`--codec`**, **`--parity`**, **`--regtype`**, **`--sub-function`**, **`--missing`** and **`--family`**, the URL schemes of **`--url`**, and capture, profile and certificate files for **`--input`**, **`--profile`** and **`--tls-*`**.
+Completion knows the subcommands and flags, the values of enum flags such as **`--format`** (text/json/table), **`--algo`**, **`--function`**, **`--codec`**, **`--parity`**, **`--regtype`**, **`--sub-function`**, **`--missing`** and **`--family`**, `none` for **`--max-samples`** and **`--max-bytes`**, the URL schemes of **`--url`**, and capture, profile and certificate files for **`--input`**, **`--profile`** and **`--tls-*`**.
 
 ```bash
 # bash (needs the bash-completion package)
@@ -251,6 +251,7 @@ What modbusctl adds:
 - **Recording** reads only, as the exact request and response PDUs the device exchanged, with the time the response arrived. A failed or retried attempt leaves no sample; exception responses are kept only with `--record-exceptions`. The file is flushed every 10 seconds, so an interrupted recording is readable up to the last flush.
 - **Supported functions** are the read functions of the Modbus specification: FC01–04, FC07, FC08 (sub-functions that return data: 0x00, 0x02, 0x0B–0x12), FC11, FC12, FC17, FC20, FC24 and FC43 Read Device Identification. Others, vendor and unknown function codes included, are neither recorded nor served, and a capture holding one is refused when loaded.
 - **Replay** never decodes or interpolates: between two samples the earlier value holds (sample and hold), and what was never recorded does not exist.
+- **Memory budget:** `server static`, `server replay` and the `capture` commands hold the whole capture in memory, which takes memory in proportion to its samples, not to the size of the file: a binary file of 8 KiB can hold a million samples that take about 320 MiB once read. They load at most **16 777 216 samples** and **1 GiB** (64 bytes per sample plus its request and response PDUs), the default budget of go-modbus-capture. A capture that needs more is refused before it is held (`capture_over_budget`, exit 3), with a message naming the flags: **`--max-samples N|none`** and **`--max-bytes SIZE|none`** (`KiB`, `MiB`, `GiB` or `TiB`; environment `MODBUSCTL_MAX_SAMPLES`, `MODBUSCTL_MAX_BYTES`) raise the budget or turn it off, as `mbcapctl` does. `--max-samples none --max-bytes none` loads any capture, as modbusctl 3.7 did; raise the budget only for captures you trust.
 
 **Coming from modbusctl 2.x:** modbusctl 2.x capture files (`.mcap`) are not read; record the device again. See the [release notes](RELEASE.md).
 
@@ -875,6 +876,7 @@ Both servers:
 - print a summary when stopped (`📊 Served N requests: …`), counting the answers, exceptions, silences and requests for data the capture does not hold; with `--debug` they also name each such request and log the Modbus frames;
 - answer **FC01–04** from the values recorded per address (any range whose addresses were all recorded, even one never requested as such), **FC43** device identification from the recorded objects, and **FC07**, **FC08** (sub-functions that return data: 0x00, 0x02, 0x0B–0x12), **FC11**, **FC12**, **FC17**, **FC20** and **FC24** with the data of the response recorded for exactly that request;
 - answer any other function code, vendor and unknown ones included, with Illegal Function; a capture file holding a sample of such a function is refused when loaded (`capture_unsupported_function`, exit 3);
+- load the whole capture within the [memory budget](#capture-files-mbcap) before they bind their port: a capture beyond `--max-samples` (default 16 777 216) or `--max-bytes` (default `1GiB`) is refused (`capture_over_budget`, exit 3); `none` turns a limit off;
 - refuse writes (Illegal Function): a replayed device is read-only;
 - answer what the capture does not hold according to `--missing`: **exception** (default: Illegal Function for a function never recorded, Illegal Data Address otherwise), **zero** (unrecorded registers and coils read 0), or **silence** (no answer: the client times out);
 - before an address is first sampled, serve its first sample (`--before-first hold`, default) or treat it as unrecorded (`--before-first absent`; replay only).
@@ -912,11 +914,12 @@ mbcapctl convert session.mbcap session.mbcap.jsonl
 
 #### Decode data using device profiles (decoding+scaling)
 
-The register-block commands (`decode`, `extract`, `strings`, `frequencies`) work on the FC01–04 samples of one target and one function. A capture with several takes `--target` and `--function` to choose; the error message lists the choices.
+The register-block commands (`decode`, `extract`, `strings`, `frequencies`) work on the FC01–04 samples of one target and one function. A capture with several takes `--target` and `--function` to choose; the error message lists the choices. They load the whole capture, all its targets, within the [memory budget](#capture-files-mbcap): `--max-samples` (default 16 777 216) and `--max-bytes` (default `1GiB`) raise it, `none` turns a limit off, and a capture beyond it exits 3 (`capture_over_budget`).
 
 ```console
 modbusctl capture decode --input data.mbcap --profile device_profile.json --output output.json
 modbusctl capture decode --input site.mbcap --target 2 --function 4 --profile meter.json
+modbusctl capture decode --input year.mbcap --profile meter.json --max-samples 50000000 --max-bytes 4GiB
 ```
 
 #### Extract data address blocks (continuous readable address spaces)
@@ -1015,7 +1018,9 @@ Modbusctl supports environment variables for easy automation. The global flag `-
 | **MODBUSCTL_IP**          | string   | Modbus TCP device IP address                             | `--ip`          |            |
 | **MODBUSCTL_LISTEN**      | string   | **`server static`/`replay`**: address to listen on, e.g. 127.0.0.1 (default: every interface) | `--listen` |            |
 | **MODBUSCTL_LOOPS**       | uint16   | **`server replay`**: times to play the capture (0 = forever); afterwards the last values stay | `--loops`       | 0          |
+| **MODBUSCTL_MAX_BYTES**   | string   | **`server static`/`replay`**, **`capture decode`/`extract`/`strings`/`frequencies`**: most bytes the samples of the capture take in memory (64 per sample and its PDUs), with a `KiB`, `MiB`, `GiB` or `TiB` suffix, or `none` for no limit | `--max-bytes` | 1GiB |
 | **MODBUSCTL_MAX_CLIENTS** | uint16   | **`server static`/`replay`**: maximum concurrent client connections (0 = 10) | `--max-clients` | 0 |
+| **MODBUSCTL_MAX_SAMPLES** | string   | **`server static`/`replay`**, **`capture decode`/`extract`/`strings`/`frequencies`**: most samples of the capture held in memory, or `none` for no limit | `--max-samples` | 16777216 |
 | **MODBUSCTL_MISSING**     | string   | **`server static`/`replay`**: answer for data the capture does not hold: **exception**, **zero** or **silence** | `--missing` | exception |
 | **MODBUSCTL_OUTPUT**      | string   | Output capture file (`.mbcap`) or directory              | `--output`      |            |
 | **MODBUSCTL_DATA**            | string   | Hex-encoded request data for FC08 Diagnostics        | `--data`        |            |

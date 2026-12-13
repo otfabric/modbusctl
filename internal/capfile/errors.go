@@ -5,6 +5,7 @@ package capfile
 import (
 	"errors"
 
+	"github.com/otfabric/go-modbus-capture/capture"
 	"github.com/otfabric/modbusctl/internal/errs"
 )
 
@@ -16,6 +17,8 @@ import (
 //     capture_selection_ambiguous or capture_selection_empty (exit 3);
 //   - a sample of a function modbusctl does not support (vendor or unknown
 //     function codes): invalid input, capture_unsupported_function (exit 3);
+//   - a capture that needs more memory than --max-samples and --max-bytes
+//     allow (capture.ErrBudget): invalid input, capture_over_budget (exit 3);
 //   - anything else (a missing, unreadable, corrupt or truncated file): invalid
 //     input, capture_load_failed (exit 3).
 //
@@ -36,6 +39,8 @@ func WrapError(err error) error {
 		return errs.InvalidInput(errs.CodeCaptureSelectionEmpty, err.Error(), err)
 	case errors.Is(err, ErrUnsupportedFunction):
 		return errs.InvalidInput(errs.CodeCaptureUnsupportedFunction, err.Error(), err)
+	case errors.Is(err, capture.ErrBudget):
+		return errs.InvalidInput(errs.CodeCaptureOverBudget, err.Error(), err)
 	}
 	return errs.InvalidInput(errs.CodeCaptureLoadFailed, err.Error(), err)
 }

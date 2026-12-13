@@ -338,7 +338,9 @@ func TestChaosCapture_damagedFiles(t *testing.T) {
 			}
 		}
 		for _, f := range []func() error{
-			func() error { return analysis.ExportAddressBlocks(&bytes.Buffer{}, path, config.CaptureSelection{}) },
+			func() error {
+				return analysis.ExportAddressBlocks(&bytes.Buffer{}, path, config.CaptureSelection{}, config.CaptureBudget{})
+			},
 		} {
 			if err := f(); err != nil {
 				_, typed := errs.As(capfile.WrapError(err))

@@ -23,7 +23,7 @@ func TestExportDeviceProfileDecode_registerPastTheAddressSpace(t *testing.T) {
 	profile := writeBytes(t, "wrap.json", []byte(`{"protocolData":{"registers":[
 		{"controlledPropertyId":"top\u001b[31m","valueScaleFactor":1,"start":65535,"size":2,"format":">I"}]}}`))
 	var buf bytes.Buffer
-	require.NoError(t, ExportDeviceProfileDecode(&buf, capture, profile, config.CaptureSelection{}))
+	require.NoError(t, ExportDeviceProfileDecode(&buf, capture, profile, config.CaptureSelection{}, config.CaptureBudget{}))
 	assert.Contains(t, buf.String(), `Missing data for top\x1b[31m at 65535 (size 2)`)
 	assert.NotContains(t, buf.String(), "\x1b")
 }
@@ -32,6 +32,6 @@ func TestExportDeviceProfileDecode_profileTooLarge(t *testing.T) {
 	capture := writeCapture(t, types.CaptureRecord{Iteration: 1, StartAddress: 0, RegisterCount: 1, Data: []byte{0, 1}})
 	big := writeBytes(t, "big.json", nil)
 	require.NoError(t, os.Truncate(big, fsutil.MaxJSONInput+1))
-	err := ExportDeviceProfileDecode(&bytes.Buffer{}, capture, big, config.CaptureSelection{})
+	err := ExportDeviceProfileDecode(&bytes.Buffer{}, capture, big, config.CaptureSelection{}, config.CaptureBudget{})
 	require.ErrorIs(t, err, fsutil.ErrInputTooLarge)
 }

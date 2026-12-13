@@ -22,6 +22,9 @@ var stringsCmd = &cobra.Command{
   # Extract strings and write output to a file
   modbusctl capture strings --input file.mbcap --output strings.txt
 
+  # A capture beyond the memory budget (16777216 samples, 1GiB): raise it, or turn it off with none
+  modbusctl capture strings --input year.mbcap --max-bytes 4GiB
+
   # Use environment variables instead of CLI arguments
   MODBUSCTL_INPUT=file.mbcap MODBUSCTL_OUTPUT=strings.txt modbusctl capture strings
 `,
