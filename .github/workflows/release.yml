@@ -18,10 +18,13 @@ on:
 
 permissions:
   contents: write
+  # go-binary-release v4 attests the build provenance of the archives.
+  id-token: write
+  attestations: write
 
 jobs:
   release-modbusctl-binary:
-    uses: otfabric/.github/.github/workflows/go-binary-release.yml@v3.9.0
+    uses: otfabric/.github/.github/workflows/go-binary-release.yml@v4.0.0
     with:
       bump: ${{ inputs.bump }}
       binary-name: modbusctl
