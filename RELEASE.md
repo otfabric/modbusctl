@@ -1,5 +1,18 @@
 # modbusctl Releases
 
+## v3.8.1
+
+**Date:** 2027-01-01
+**Previous release:** v3.8.0
+
+Patch release: a dependency move only. No command or flag is added or changed. Nothing changes on the wire.
+
+### Changed
+
+- Built on go-modbus v1.35.2 (was v1.35.0) (go-modbus RELEASE.md, v1.35.1..v1.35.2). v1.35.2 fixes one case of `Client.Close`: a request whose response had arrived while `Close` was waiting for it could fail with `modbus.ErrClientNotOpen`; it now returns its response. It also stops formatting debug log entries that nobody receives. The debug output of modbusctl is unchanged.
+
+---
+
 ## v3.8.0
 
 **Date:** 2026-12-13
