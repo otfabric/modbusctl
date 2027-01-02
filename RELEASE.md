@@ -1,5 +1,18 @@
 # modbusctl Releases
 
+## v3.8.2
+
+**Date:** 2027-01-02
+**Previous release:** v3.8.1
+
+Patch release: a dependency move only. No command or flag is added or changed. Nothing changes on the wire.
+
+### Changed
+
+- Built on go-modbus v1.35.4 (was v1.35.2) (go-modbus RELEASE.md, v1.35.3..v1.35.4). v1.35.4 changes only the `rtu://` server, and `server static` and `server replay` serve `tcp://` and `tcp+tls://` only, so modbusctl behaves as before.
+
+---
+
 ## v3.8.1
 
 **Date:** 2027-01-01
